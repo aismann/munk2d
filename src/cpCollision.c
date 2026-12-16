@@ -488,19 +488,26 @@ GJK(const struct SupportContext *ctx, cpCollisionID *id)
 	ChipmunkDebugDrawPolygon(hullCount, hullVerts, 0.0, RGBAColor(1, 0, 0, 1), RGBAColor(1, 0, 0, 0.25));
 #endif
 	
-	struct MinkowskiPoint v0, v1;
+	struct ClosestPoints points;
 	if(*id){
-		// Use the minkowski points from the last frame as a starting point using the cached indexes.
-		v0 = ctx->cached(ctx, (*id>>24)&0xFF, (*id>>16)&0xFF);
-		v1 = ctx->cached(ctx, (*id>> 8)&0xFF, (*id    )&0xFF);
-	} else {
-		// No cached indexes, use the shapes' bounding box centers as a guess for a starting axis.
-		cpVect axis = cpvperp(cpvsub(cpBBCenter(ctx->shape1->bb), cpBBCenter(ctx->shape2->bb)));
-		v0 = Support(ctx, axis);
-		v1 = Support(ctx, cpvneg(axis));
+		// Use the cached vertex pairs as a starting edge.
+		struct MinkowskiPoint v0 = ctx->cached(ctx, (*id>>24)&0xFF, (*id>>16)&0xFF);
+		struct MinkowskiPoint v1 = ctx->cached(ctx, (*id>> 8)&0xFF, (*id    )&0xFF);
+		points = GJKRecurse(ctx, v0, v1, 1);
 	}
-	
-	struct ClosestPoints points = GJKRecurse(ctx, v0, v1, 1);
+
+	// A stale edge can collapse or lie on a line through the origin without
+	// containing it. Verify a warm zero distance once with fresh support points;
+	// a genuine touch can still return zero on the cold search.
+	if(!*id || points.d == 0.0f){
+		cpVect axis = cpvperp(cpvsub(cpBBCenter(ctx->shape1->bb), cpBBCenter(ctx->shape2->bb)));
+		// Coincident centers still need a nonzero support direction.
+		if(cpveql(axis, cpvzero)) axis = cpv(1.0f, 0.0f);
+		struct MinkowskiPoint v0 = Support(ctx, axis);
+		struct MinkowskiPoint v1 = Support(ctx, cpvneg(axis));
+		points = GJKRecurse(ctx, v0, v1, 1);
+	}
+
 	*id = points.id;
 	return points;
 }

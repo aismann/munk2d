@@ -1,4 +1,4 @@
-foreach(test_name contact_solver contact_solver_alloc contact_solver_quality contact_solver_mixed arbiter_total_ke)
+foreach(test_name contact_solver contact_solver_alloc contact_solver_quality contact_solver_mixed arbiter_total_ke gjk)
   add_executable(chipmunk_${test_name}_tests test_${test_name}.c)
   target_include_directories(chipmunk_${test_name}_tests PRIVATE ${chipmunk_SOURCE_DIR}/include)
   target_link_libraries(chipmunk_${test_name}_tests PRIVATE chipmunk_static)
